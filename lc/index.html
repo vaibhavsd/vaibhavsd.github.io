@@ -17,13 +17,13 @@
     color-scheme: light dark;
     --bg: #f2f2f7; --card: #fff; --text: #000; --muted: #6c6c70; --line: #3c3c4326;
     --fill: #7878801f; --track: #e5e5ea; --part: #ff9500; --full: #34c759;
-    --badge: #248a3d; --on-badge: #fff; --week: #34c7591f; --red: #ff3b30; --segment: #fff; --easy: #248a3d; --medium: #b25000; --hard: #d70015;
+    --badge: #248a3d; --on-badge: #fff; --week: #34c7591f; --red: #ff3b30; --easy: #248a3d; --medium: #b25000; --hard: #d70015;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #000; --card: #1c1c1e; --text: #fff; --muted: #98989f; --line: #54545899;
       --fill: #7878803d; --track: #38383a; --part: #ff9f0a; --full: #30d158;
-      --badge: #30d158; --on-badge: #00210a; --week: #30d15826; --red: #ff453a; --segment: #636366; --easy: #30d158; --medium: #ff9f0a; --hard: #ff6961;
+      --badge: #30d158; --on-badge: #00210a; --week: #30d15826; --red: #ff453a; --easy: #30d158; --medium: #ff9f0a; --hard: #ff6961;
     }
   }
   * { box-sizing: border-box; margin: 0; }
@@ -40,39 +40,9 @@
     padding: calc(env(safe-area-inset-top) + 16px) 0 calc(env(safe-area-inset-bottom) + 8px);
   }
 
-  [hidden] { display: none !important; }
-  .view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-
-  nav { flex: none; display: flex; justify-content: center; gap: 4px; margin: 8px auto 0; padding: 4px;
-        border-radius: 32px; background: var(--card); box-shadow: 0 2px 16px #0000001a; }
-  nav button { width: 104px; padding: 6px 0 5px; border-radius: 28px; font-size: 11px; font-weight: 600; color: var(--muted); }
-  nav svg { display: block; width: 24px; height: 24px; margin: 0 auto 1px; fill: none; stroke: currentColor;
-            stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  nav [aria-current] { color: var(--badge); background: var(--fill); }
-
-  .segments { flex: none; display: flex; margin: 0 16px 14px; padding: 2px; border-radius: 18px; background: var(--fill); }
-  .segments button { flex: 1; height: 32px; border-radius: 16px; font-size: 14px; font-weight: 500; }
-  .segments [aria-pressed="true"] { background: var(--segment); font-weight: 600; box-shadow: 0 1px 4px #0000001f; }
-
-  #topic-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 8px; scrollbar-width: none; }
-  #topic-list h2 { margin: 20px 16px 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
-  .topic { display: block; width: calc(100% - 16px); margin-left: 16px; padding: 12px 16px 12px 0; text-align: left; }
-  .topic + .topic { border-top: .5px solid var(--line); }
-  .topic:active { opacity: .4; }
-  .topic div { display: flex; justify-content: space-between; gap: 12px; }
-  .topic .top { font-size: 16px; font-weight: 500; }
-  .topic .top span:last-child { flex: none; font-variant-numeric: tabular-nums; }
-  .topic .sub { font-size: 13px; color: var(--muted); }
-  .topic .meter { display: flex; gap: 0; justify-content: flex-start; height: 6px; margin: 8px 0 7px;
-                  border-radius: 3px; background: var(--track); overflow: hidden; }
-  .meter i { background: var(--full); }
-  .meter i.bad { background: var(--part); }
-  .empty { padding: 28px 20px; text-align: center; color: var(--muted); font-size: 15px; }
-
   header { display: flex; align-items: center; gap: 8px; padding: 0 16px 14px 20px; }
   h1 { flex: 1; font-size: clamp(21px, 7.4vw, 32px); font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
   header { padding-bottom: 6px; }
-  .view > header + .segments { margin-top: 8px; }
   .month-bar { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 16px 12px 20px; }
   .month-bar h2 { font-size: 20px; font-weight: 600; }
   .month-bar span { color: var(--muted); font-weight: 400; }
@@ -174,7 +144,6 @@
 </head>
 <body>
 <main>
-  <section class="view" id="calendar">
   <header><h1>LeetCode Study</h1></header>
   <div class="month-bar">
     <h2 id="title" aria-live="polite"></h2>
@@ -185,23 +154,6 @@
   </div>
   <div id="pager"><div id="track"></div></div>
   <p id="status">Syncing…</p>
-  </section>
-
-  <section class="view" id="topics" hidden>
-    <header><h1>Topics</h1></header>
-    <div id="sort" class="segments" role="group" aria-label="Sort topics">
-      <button data-sort="practiced" aria-pressed="true">Most practiced</button>
-      <button data-sort="failed" aria-pressed="false">Most failed</button>
-    </div>
-    <div id="topic-list"></div>
-  </section>
-
-  <nav>
-    <button data-view="calendar" aria-current="page">
-      <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="4"/><path d="M3.5 10h17M8 2.8v4M16 2.8v4"/></svg>Calendar</button>
-    <button data-view="topics">
-      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h11M4 18h6"/></svg>Topics</button>
-  </nav>
 </main>
 <dialog id="sheet" aria-labelledby="sheet-title">
   <div id="grab"><h2 id="sheet-title" tabindex="-1" autofocus></h2><p id="sheet-note"></p></div>
@@ -282,7 +234,6 @@ function dayHTML(date, count, inMonth, today) {
 const midnight = (y, m, d) => new Date(y, m, d).getTime() / 1000;            // in seconds, like submissions
 const between = (from, to) => submissions.filter(s => s.time >= from && s.time < to);
 const uniqueCount = list => new Set(list.map(s => s.slug)).size;
-const safe = text => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 
 // progress of the current Sunday-Saturday week
 function weekCard(today) {
@@ -333,13 +284,6 @@ function factsCard(first, today, days) {
     longest = Math.max(longest, run);
   }
   facts.push(["Active days", active], ["Longest streak", `${longest} ${longest === 1 ? "day" : "days"}`]);
-
-  const topics = new Map();
-  for (const slug of new Set(list.map(s => s.slug))) {
-    for (const t of questions[slug]?.topics || []) topics.set(t, (topics.get(t) || 0) + 1);
-  }
-  const [top] = [...topics].sort((a, b) => b[1] - a[1]);
-  if (top) facts.push(["Top topic", `${safe(top[0])} (${top[1]})`]);
 
   // this month is unfinished, so compare it with the same days of last month
   const current = y === today.getFullYear() && m === today.getMonth();
@@ -478,7 +422,7 @@ pager.addEventListener("pointercancel", endDrag);
 $("prev").onclick = () => slideTo(-1);
 $("next").onclick = () => slideTo(1);
 document.addEventListener("keydown", e => {
-  if (sheet.open || $("calendar").hidden) return;
+  if (sheet.open) return;
   if (e.key === "ArrowLeft") slideTo(-1);
   if (e.key === "ArrowRight") slideTo(1);
 });
@@ -553,11 +497,6 @@ function openDay(key) {
     list, date => date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
 }
 
-function openTopic(topic) {
-  openSheet(topic, submissions.filter(s => questions[s.slug]?.topics.includes(topic)),
-    date => date.toLocaleDateString("en-US", { month: "short", day: "numeric" }));
-}
-
 function openSheet(title, list, when) {
   const bySlug = groupByQuestion(list);
   const solved = [...bySlug.values()].filter(isSolved).length;
@@ -585,9 +524,27 @@ function closeSheet(fromPx = 0) {
     };
 }
 
+// Touch: open the day as the finger lifts. Browsers sometimes drop the "click" of a quick tap.
+let tapped = null;       // { day, x, y } while a touch could still be a tap
+pager.addEventListener("pointerdown", e => {
+  const day = e.isPrimary && e.pointerType === "touch" && e.target.closest(".day:enabled");
+  tapped = day ? { day: day.dataset.day, x: e.clientX, y: e.clientY } : null;
+});
+pager.addEventListener("pointermove", e => {
+  if (tapped && Math.hypot(e.clientX - tapped.x, e.clientY - tapped.y) > 8) tapped = null;
+});
+pager.addEventListener("pointercancel", () => { tapped = null; });   // it became a scroll
+pager.addEventListener("touchend", e => {
+  if (!tapped || !e.cancelable) return;
+  e.preventDefault();                                        // no second "click" for this tap
+  openDay(tapped.day);
+  tapped = null;
+}, { passive: false });
+
+// mouse and keyboard
 pager.addEventListener("click", e => {
   const day = e.target.closest(".day");
-  if (day && !swiped) openDay(day.dataset.day);
+  if (day && !swiped && !sheet.open) openDay(day.dataset.day);
 });
 sheet.addEventListener("click", e => { if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) closeSheet(); });
 sheet.addEventListener("cancel", e => { e.preventDefault(); closeSheet(); });
@@ -617,105 +574,6 @@ $("grab").addEventListener("pointercancel", endPull);
 
 document.addEventListener("touchstart", () => {}, { passive: true });   // lets iOS show :active states
 
-// ---------- topics ----------
-
-const MIN_TRIES = 5;     // below this, a fail rate is mostly luck
-let sortBy = "practiced";
-
-// -> [{ name, attempted, solved, tries, failed, rate }], a question counts in each of its topics
-function topicStats() {
-  const topics = new Map();
-  for (const [slug, subs] of groupByQuestion(submissions)) {
-    const known = subs.filter(s => s.status);                // older entries have no result
-    for (const name of questions[slug]?.topics || []) {
-      if (!topics.has(name)) topics.set(name, { name, attempted: 0, solved: 0, tries: 0, failed: 0 });
-      const t = topics.get(name);
-      t.attempted++;
-      if (isSolved(subs)) t.solved++;
-      t.tries += known.length;
-      t.failed += known.filter(s => s.status !== "Accepted").length;
-    }
-  }
-  return [...topics.values()].map(t => ({ ...t, rate: t.tries ? t.failed / t.tries : 0 }));
-}
-
-function topicRow(t, most) {
-  const byFails = sortBy === "failed";
-  const row = element("button", "topic");
-  row.dataset.topic = t.name;
-
-  const top = element("div", "top"), meter = element("div", "meter"), sub = element("div", "sub");
-  const part = (className, share) => {
-    const bar = element("i", className);
-    bar.style.width = `${share * 100}%`;
-    return bar;
-  };
-  const failed = `${t.failed} of ${t.tries} ${t.tries === 1 ? "try" : "tries"} failed`;
-
-  if (byFails) {
-    top.append(element("span", "", t.name), element("span", "", `${Math.round(t.rate * 100)}%`));
-    meter.append(part("bad", t.rate));
-    sub.append(element("span", "", failed), element("span", "", count(t.attempted, "question")));
-  } else {
-    top.append(element("span", "", t.name), element("span", "", count(t.attempted, "question")));
-    meter.append(part("", t.solved / most), part("bad", (t.attempted - t.solved) / most));
-    sub.append(element("span", "", `${t.solved} solved`), element("span", "", failed));
-  }
-  row.append(top, meter, sub);
-  return row;
-}
-
-function drawTopics() {
-  const stats = topicStats();
-  const most = Math.max(...stats.map(t => t.attempted));
-  const card = list => {
-    const box = element("div", "card");
-    box.append(...list.map(t => topicRow(t, most)));
-    return box;
-  };
-  const byName = (a, b) => a.name.localeCompare(b.name);
-  const byPractice = (a, b) => b.attempted - a.attempted || b.tries - a.tries || byName(a, b);
-  const byRate = (a, b) => b.rate - a.rate || b.tries - a.tries || byName(a, b);
-
-  const parts = [];
-  if (stats.length === 0) {
-    parts.push(element("div", "card empty", "Topics appear here after your first synced question."));
-  } else if (sortBy === "practiced") {
-    parts.push(card(stats.sort(byPractice)));
-  } else {
-    const enough = stats.filter(t => t.tries >= MIN_TRIES).sort(byRate);
-    const few = stats.filter(t => t.tries < MIN_TRIES).sort(byRate);
-    if (enough.length) parts.push(card(enough));
-    if (few.length) parts.push(element("h2", "", `Fewer than ${MIN_TRIES} tries, too early to judge`), card(few));
-  }
-  $("topic-list").replaceChildren(...parts);
-}
-
-$("sort").addEventListener("click", e => {
-  const button = e.target.closest("button");
-  if (!button) return;
-  sortBy = button.dataset.sort;
-  for (const b of $("sort").children) b.setAttribute("aria-pressed", b === button);
-  drawTopics();
-  $("topic-list").scrollTop = 0;
-});
-
-$("topic-list").addEventListener("click", e => {
-  const row = e.target.closest(".topic");
-  if (row) openTopic(row.dataset.topic);
-});
-
-document.querySelector("nav").addEventListener("click", e => {
-  const tab = e.target.closest("button");
-  if (!tab) return;
-  finishSlide();
-  for (const b of tab.parentElement.children) {
-    b.toggleAttribute("aria-current", b === tab);
-    $(b.dataset.view).hidden = b !== tab;
-  }
-  if (tab.dataset.view === "topics") drawTopics();
-});
-
 // ---------- sync ----------
 
 async function sync() {
@@ -727,7 +585,6 @@ async function sync() {
     localStorage.setItem("lc-store", JSON.stringify(data));
     const time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     $("status").textContent = `Synced ${time}`;
-    if (!$("topics").hidden) drawTopics();
     if (!drag && !slide) {
       const scrolled = track.children[1].scrollTop;          // redraw without losing your place
       draw();
