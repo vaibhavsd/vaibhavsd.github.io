@@ -2,97 +2,480 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LC Calendar</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="LC Calendar">
-<title>LC Calendar</title>
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <style>
-  body { font-family: system-ui; margin: 16px; min-height: 90vh; touch-action: pan-y; }
-  h2 { text-align: center; }
-  .grid { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
-  .grid div { line-height: 44px; }
-  #status { font-size: 12px; text-align: center; }
+  /* iOS system colours */
+  :root {
+    color-scheme: light dark;
+    --bg: #f2f2f7; --card: #fff; --text: #000; --muted: #6c6c70; --line: #3c3c4326;
+    --fill: #7878801f; --track: #e5e5ea; --part: #ff9500; --full: #34c759;
+    --badge: #248a3d; --on-badge: #fff; --week: #34c7591f; --easy: #248a3d; --medium: #b25000; --hard: #d70015;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000; --card: #1c1c1e; --text: #fff; --muted: #98989f; --line: #54545899;
+      --fill: #7878803d; --track: #38383a; --part: #ff9f0a; --full: #30d158;
+      --badge: #30d158; --on-badge: #00210a; --week: #30d15826; --easy: #30d158; --medium: #ff9f0a; --hard: #ff6961;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+  }
+  button { border: 0; padding: 0; background: none; color: inherit; font: inherit; }
+  main {
+    max-width: 460px; height: 100%; margin: 0 auto; display: flex; flex-direction: column;
+    padding: calc(env(safe-area-inset-top) + 16px) 0 calc(env(safe-area-inset-bottom) + 8px);
+  }
+
+  header { display: flex; align-items: center; gap: 8px; padding: 0 16px 14px 20px; }
+  h1 { flex: 1; font-size: clamp(21px, 7.4vw, 32px); font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+  h1 span { color: var(--muted); font-weight: 400; }
+  .bar { display: flex; flex: none; height: 38px; border-radius: 19px; background: var(--fill); }
+  .bar button { width: 42px; display: grid; place-items: center; transition: opacity .15s; }
+  .bar svg { width: 11px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .bar button:active { opacity: .35; }
+  .bar button:disabled { opacity: .25; }
+
+  /* three months sit side by side; the track slides */
+  #pager { flex: 1; min-height: 0; overflow: hidden; }
+  #pager, #pager * { touch-action: pan-y; }     /* up-down scrolls, sideways is ours */
+  #track { display: flex; height: 100%; transform: translateX(-100%); }
+  .month { flex: 0 0 100%; padding: 0 16px; overflow-y: auto; scrollbar-width: none; }
+  .card { background: var(--card); border-radius: 24px; }
+  .calendar { padding: 12px 6px 8px; }
+
+  .week { display: grid; grid-template-columns: repeat(7, 1fr) 1.15fr; align-items: center;
+          padding: 3px 0; margin-bottom: 4px; border-radius: 24px; }
+  .week.done { background: var(--week); }
+  .names { color: var(--muted); font-size: 11px; font-weight: 600; text-align: center; }
+
+  .day { position: relative; display: block; width: 100%; padding: 2px; transition: transform .2s; }
+  .day:active { transform: scale(.86); }
+  .day svg { display: block; width: 100%; max-width: 42px; margin: 0 auto; }
+  .day text { font-size: 14px; fill: var(--text); text-anchor: middle; font-variant-numeric: tabular-nums; }
+  .day circle, .day path { fill: none; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+  .day .base { stroke: var(--track); }
+  .day .part { stroke: var(--part); }
+  .day .full { stroke: var(--full); }
+  .day .now { fill: var(--fill); stroke: none; }
+  .day.today text { font-weight: 700; }
+  .day.future text { fill: var(--muted); }
+  .day.outside { opacity: .35; }
+
+  /* rings fill up when the app opens */
+  @keyframes fill { from { stroke-dasharray: 0 2; opacity: 0; } 15% { opacity: 1; } }
+  @keyframes pop { from { opacity: 0; transform: scale(.4); } }
+  .intro circle.part, .intro circle.full { animation: fill .8s cubic-bezier(.3,.7,.2,1) backwards; }
+  .intro path.full { animation: pop .35s .5s cubic-bezier(.3,1.6,.5,1) backwards; transform-origin: 20px 20px; }
+  @media (prefers-reduced-motion: reduce) { .intro circle, .intro path { animation: none !important; } }
+
+  .score { justify-self: center; font-size: 12px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .done .score { background: var(--badge); color: var(--on-badge); font-weight: 700; padding: 4px 7px; border-radius: 99px; }
+
+  .stats { display: grid; grid-template-columns: 1.5fr 1fr 1fr; margin-top: 14px; padding: 14px 0; }
+  .stats div { padding: 0 8px 0 16px; }
+  .stats div + div { border-left: .5px solid var(--line); }
+  .stats b { display: block; font: 700 30px/1.15 ui-rounded, -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  .stats span { color: var(--muted); font-size: 12px; line-height: 1.3; display: block; }
+  #status { padding: 8px 20px 0; color: var(--muted); font-size: 12px; text-align: center; }
+
+  /* bottom sheet with one day's questions */
+  dialog { position: fixed; inset: auto 0 0; width: 100%; max-width: 460px; max-height: 75%; margin: 0 auto;
+           border: 0; padding: 0 16px calc(env(safe-area-inset-bottom) + 20px); color: var(--text);
+           background: var(--bg); border-radius: 28px 28px 0 0; overflow: hidden; }
+  @media (prefers-color-scheme: dark) { dialog { background: #1c1c1e; } dialog .card { background: #2c2c2e; } }
+  dialog[open] { display: flex; flex-direction: column; }
+  dialog::backdrop { background: #0006; animation: fade .3s; }
+  dialog.closing::backdrop { opacity: 0; transition: opacity .22s; }
+  @keyframes fade { from { opacity: 0; } }
+  #grab { flex: none; touch-action: none; padding: 8px 4px 14px; }
+  #grab::before { content: ""; display: block; width: 36px; height: 5px; margin: 0 auto 14px; border-radius: 3px; background: var(--muted); opacity: .5; }
+  #grab h2 { font-size: 20px; font-weight: 700; outline: none; }
+  #grab p { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  #list { overflow-y: auto; overscroll-behavior: contain; }
+  #list a { display: flex; align-items: center; gap: 12px; min-height: 50px; margin-left: 16px; padding: 10px 16px 10px 0;
+            color: inherit; text-decoration: none; font-size: 16px; }
+  #list a + a { border-top: .5px solid var(--line); }
+  #list a:active { opacity: .4; }
+  #list span { flex: 1; }
+  #list small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
+  #list em { font-style: normal; font-weight: 600; }
+  .easy { color: var(--easy); } .medium { color: var(--medium); } .hard { color: var(--hard); }
+  #list i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+            font: 700 13px/1 system-ui; color: var(--on-badge); background: var(--badge); }
+  #list i.unsolved { color: var(--medium); background: none; box-shadow: inset 0 0 0 2px var(--medium); }
+  #list i.unknown { background: var(--track); }
+  #list time { flex: none; color: var(--muted); font-size: 14px; }
 </style>
 </head>
 <body>
-<h2 id="title"></h2>
-<div class="grid"><div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div></div>
-<div class="grid" id="days"></div>
-<p id="status">Loading...</p>
+<main>
+  <header>
+    <h1 id="title" aria-live="polite"></h1>
+    <div class="bar">
+      <button id="prev" aria-label="Previous month"><svg viewBox="0 0 11 18"><path d="M9 2L2 9l7 7"/></svg></button>
+      <button id="next" aria-label="Next month"><svg viewBox="0 0 11 18"><path d="M2 2l7 7-7 7"/></svg></button>
+    </div>
+  </header>
+  <div id="pager"><div id="track"></div></div>
+  <p id="status">Syncing…</p>
+</main>
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <div id="grab"><h2 id="sheet-title" tabindex="-1" autofocus></h2><p id="sheet-note"></p></div>
+  <div id="list" class="card"></div>
+</dialog>
 
 <script>
-const API = "https://leetcode-history.vd99099.workers.dev/";   // change this
-const NEEDED = 2;                                // unique questions per successful day
+const API = "https://leetcode-history.vd99099.workers.dev/";
+const DAY_GOAL = 2;      // unique questions that close a day's ring
+const WEEK_GOAL = 6;     // unique questions that make a week successful
 
-let history = JSON.parse(localStorage.getItem("lc-history") || "[]");
-let offset = 0;                                  // 0 = this month, -1 = previous
+const $ = id => document.getElementById(id);
+const pager = $("pager"), track = $("track");
 
-// "timestamp slug" list  ->  Map of local date -> Set of question slugs
+let { submissions, questions } = normalize(JSON.parse(
+  localStorage.getItem("lc-store") || localStorage.getItem("lc-history") || "[]"));
+let offset = 0;          // 0 = this month, -1 = previous month
+
+// ---------- data ----------
+
+// Worker data -> { submissions: [{ time, slug, status, lang }], questions: { slug: {...} } }
+function normalize(data) {
+  if (Array.isArray(data)) {                                 // first Worker: ["timestamp slug", ...]
+    data = { submissions: data.map(entry => entry.split(" ")), questions: {} };
+  }
+  const submissions = data.submissions.map(([time, slug, status, lang]) =>
+    ({ time: Number(time), slug, status, lang }));
+  const questions = {};
+  for (const [slug, info] of Object.entries(data.questions)) {
+    if (!info) continue;                                     // LeetCode had no details for it
+    const [number, title, difficulty, topics] = info;
+    questions[slug] = { number, title, difficulty, topics };
+  }
+  return { submissions, questions };
+}
+
+const dayKey = time => new Date(time * 1000).toDateString();   // phone's time zone
+
+// submissions -> Map of local date -> Set of question slugs
 function groupByDay(list) {
   const days = new Map();
-  for (const entry of list) {
-    const [timestamp, slug] = entry.split(" ");
-    const key = new Date(timestamp * 1000).toDateString();   // phone's time zone
+  for (const { time, slug } of list) {
+    const key = dayKey(time);
     if (!days.has(key)) days.set(key, new Set());
     days.get(key).add(slug);
   }
   return days;
 }
 
-function draw() {
-  const now = new Date();
-  const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-  const year = first.getFullYear();
-  const month = first.getMonth();
-  const length = new Date(year, month + 1, 0).getDate();     // days in this month
-  const done = groupByDay(history);
+// ---------- drawing ----------
 
-  document.getElementById("title").textContent =
-    first.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+function dayHTML(date, count, inMonth, today) {
+  const future = date > today;
+  const isToday = date.getTime() === today.getTime();
+  const complete = count >= DAY_GOAL;
 
-  const cells = Array(first.getDay()).fill("");              // blanks before the 1st
-  for (let d = 1; d <= length; d++) {
-    const solved = done.get(new Date(year, month, d).toDateString());
-    cells.push(solved && solved.size >= NEEDED ? "✅" : d);
+  let ring = future ? "" : `<circle class="base" cx="20" cy="20" r="17"/>`;
+  if (isToday) ring += `<circle class="now" cx="20" cy="20" r="13"/>`;
+  if (complete) {
+    ring += `<circle class="full" cx="20" cy="20" r="17" pathLength="2" stroke-dasharray="2 0" transform="rotate(-90 20 20)"/>`;
+  } else if (count > 0) {
+    // pathLength makes the full circle DAY_GOAL units long, so "count" units are drawn
+    ring += `<circle class="part" cx="20" cy="20" r="17" pathLength="${DAY_GOAL}"
+              stroke-dasharray="${count} ${DAY_GOAL}" transform="rotate(-90 20 20)"/>`;
   }
-  document.getElementById("days").innerHTML = cells.map(c => `<div>${c}</div>`).join("");
+  const middle = complete
+    ? `<path class="full" d="M13.5 20.5l4.5 4.5 8.5-9.5"/>`
+    : `<text x="20" y="25">${date.getDate()}</text>`;
+
+  const css = ["day", future && "future", isToday && "today", !inMonth && "outside"].filter(Boolean).join(" ");
+  const label = `${date.toDateString()}: ${count} questions`;
+  return `<button class="${css}" data-day="${date.toDateString()}" aria-label="${label}"${future ? " disabled" : ""}>
+    <svg viewBox="0 0 40 40" aria-hidden="true">${ring}${middle}</svg></button>`;
 }
 
+function monthHTML(first, days) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const year = first.getFullYear(), month = first.getMonth();
+  const length = new Date(year, month + 1, 0).getDate();
+  const monthSet = new Set();                                // unique questions this month
+  let fullDays = 0, goodWeeks = 0;
+
+  let html = `<div class="week names">${[..."SMTWTFS"].map(d => `<div>${d}</div>`).join("")}<div>Week</div></div>`;
+
+  // each week is a full Sunday-Saturday, so it may start or end in another month
+  for (let start = 1 - first.getDay(); start <= length; start += 7) {
+    const weekSet = new Set();
+    let cells = "";
+    for (let d = start; d < start + 7; d++) {
+      const date = new Date(year, month, d);
+      const inMonth = date.getMonth() === month;
+      const slugs = days.get(date.toDateString()) || new Set();
+      for (const slug of slugs) {
+        weekSet.add(slug);
+        if (inMonth) monthSet.add(slug);
+      }
+      if (inMonth && slugs.size >= DAY_GOAL) fullDays++;
+      cells += dayHTML(date, slugs.size, inMonth, today);
+    }
+    const done = weekSet.size >= WEEK_GOAL;
+    if (done) goodWeeks++;
+    const started = new Date(year, month, start) <= today;
+    const score = !started ? "" : done ? `✓ ${weekSet.size}` : `${weekSet.size}/${WEEK_GOAL}`;
+    html += `<div class="week${done ? " done" : ""}">${cells}<div class="score">${score}</div></div>`;
+  }
+
+  const plural = (n, word) => n === 1 ? word : word + "s";
+  return `<section class="month">
+    <div class="card calendar">${html}</div>
+    <div class="card stats">
+      <div class="total"><b>${monthSet.size}</b><span>unique ${plural(monthSet.size, "question")} attempted</span></div>
+      <div><b>${fullDays}</b><span>full ${plural(fullDays, "day")}</span></div>
+      <div><b>${goodWeeks}</b><span>successful ${plural(goodWeeks, "week")}</span></div>
+    </div></section>`;
+}
+
+function draw() {
+  const now = new Date();
+  const days = groupByDay(submissions);
+  const firstOf = o => new Date(now.getFullYear(), now.getMonth() + o, 1);
+
+  track.innerHTML = [offset - 1, offset, offset + 1].map(o => monthHTML(firstOf(o), days)).join("");
+  const shown = firstOf(offset);
+  $("title").innerHTML =
+    `${shown.toLocaleDateString("en-US", { month: "long" })} <span>${shown.getFullYear()}</span>`;
+  $("next").disabled = offset === 0;                         // nothing to see in the future
+}
+
+// ---------- swiping ----------
+
+let drag = null;         // where the finger went down
+let swiped = false;      // true if the last touch was a swipe, so it isn't also a tap
+let slide = null;        // running animation and the month change it will make
+
+function moveTrack(px) { track.style.transform = `translateX(calc(-100% + ${px}px))`; }
+
+function finishSlide() {
+  if (!slide) return;
+  const { animation, step } = slide;
+  slide = null;
+  animation.cancel();
+  offset += step;
+  moveTrack(0);
+  draw();
+}
+
+// step: -1 previous month, +1 next month, 0 spring back
+function slideTo(step, fromPx = 0) {
+  finishSlide();
+  if (offset + step > 0) step = 0;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const animation = track.animate(
+    [{ transform: `translateX(calc(-100% + ${fromPx}px))` },
+     { transform: `translateX(${-100 - step * 100}%)` }],
+    { duration: calm ? 0 : 280, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+  slide = { animation, step };
+  animation.onfinish = finishSlide;
+}
+
+pager.addEventListener("pointerdown", e => {
+  if (!e.isPrimary) return;
+  finishSlide();
+  swiped = false;
+  drag = { x: e.clientX, y: e.clientY, time: e.timeStamp, dx: 0, active: false };
+});
+
+pager.addEventListener("pointermove", e => {
+  if (!drag || !e.isPrimary) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.active) {
+    if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return;   // not a sideways swipe yet
+    drag.active = swiped = true;
+    pager.setPointerCapture(e.pointerId);
+  }
+  drag.dx = offset === 0 && dx < 0 ? dx / 4 : dx;                  // resist at the last month
+  moveTrack(drag.dx);
+});
+
+function endDrag(e) {
+  if (!drag || !e.isPrimary) return;
+  const { dx, time, active } = drag;
+  drag = null;
+  if (!active) return;
+  const speed = Math.abs(dx) / Math.max(1, e.timeStamp - time);    // px per ms
+  const enough = Math.abs(dx) > pager.clientWidth / 4 || (Math.abs(dx) > 30 && speed > 0.4);
+  slideTo(enough && e.type === "pointerup" ? -Math.sign(dx) : 0, dx);
+}
+pager.addEventListener("pointerup", endDrag);
+pager.addEventListener("pointercancel", endDrag);
+
+$("prev").onclick = () => slideTo(-1);
+$("next").onclick = () => slideTo(1);
+document.addEventListener("keydown", e => {
+  if (sheet.open) return;
+  if (e.key === "ArrowLeft") slideTo(-1);
+  if (e.key === "ArrowRight") slideTo(1);
+});
+
+// ---------- day sheet ----------
+
+const sheet = $("sheet");
+const SPRING = { duration: 380, easing: "cubic-bezier(.2,.9,.25,1)" };
+
+const titleOf = slug => slug.split("-")
+  .map((w, i) => i && /^(of|in|to|a|an|the|and|with|from|for|by|into|or|on|at)$/.test(w) ? w
+    : /^i{1,3}$|^iv$/.test(w) ? w.toUpperCase()              // "my-calendar-ii" -> "My Calendar II"
+    : w[0].toUpperCase() + w.slice(1)).join(" ");
+
+const LANGS = { cpp: "C++", python: "Python", python3: "Python", c: "C", csharp: "C#", java: "Java",
+                javascript: "JavaScript", typescript: "TypeScript", golang: "Go", rust: "Rust" };
+const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function element(tag, className, text = "") {
+  const el = document.createElement(tag);
+  el.className = className;
+  el.textContent = text;
+  return el;
+}
+
+// one question's submissions on one day -> one row
+function questionRow(slug, subs) {
+  const info = questions[slug];
+  const solved = subs.some(s => s.status === "Accepted");
+  const known = subs.every(s => s.status);                   // older entries have no status
+  const failed = subs.filter(s => s.status && s.status !== "Accepted").length;
+  const langs = [...new Set(subs.map(s => s.lang).filter(Boolean).map(l => LANGS[l] || l))];
+  const last = Math.max(...subs.map(s => s.time));
+
+  const row = element("a", "");
+  row.href = `https://leetcode.com/problems/${encodeURIComponent(slug)}/`;
+  row.target = "_blank";
+  row.rel = "noopener";
+
+  const mark = element("i", solved ? "solved" : known ? "unsolved" : "unknown", solved ? "✓" : known ? "✕" : "");
+  mark.setAttribute("role", "img");
+  mark.setAttribute("aria-label", solved ? "Solved" : known ? "Not solved" : "Result unknown");
+
+  const name = element("span", "", info ? `${info.number}. ${info.title}` : titleOf(slug));
+  const detail = element("small", "");
+  if (info) detail.append(element("em", info.difficulty.toLowerCase(), info.difficulty), " · ");
+  if (langs.length) detail.append(langs.join(", "), " · ");
+  detail.append(subs.length === 1 ? "1 try" : `${subs.length} tries`, failed ? `, ${failed} failed` : "");
+  name.append(detail);
+  if (info?.topics.length) name.append(element("small", "", info.topics.join(", ")));
+
+  const time = element("time", "", new Date(last * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+  row.append(mark, name, time);
+  return row;
+}
+
+function openSheet(key) {
+  const bySlug = new Map();                                  // slug -> that day's submissions, newest first
+  const today = submissions.filter(s => dayKey(s.time) === key).sort((a, b) => b.time - a.time);
+  for (const s of today) bySlug.set(s.slug, [...(bySlug.get(s.slug) || []), s]);
+
+  const solved = [...bySlug.values()].filter(subs => subs.some(s => s.status === "Accepted")).length;
+  const allKnown = today.every(s => s.status);
+
+  $("sheet-title").textContent =
+    new Date(key).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  $("sheet-note").textContent = today.length === 0 ? "No questions recorded"
+    : `${count(bySlug.size, "question")} attempted` + (allKnown ? `, ${solved} solved` : "");
+  $("list").replaceChildren(...[...bySlug].map(([slug, subs]) => questionRow(slug, subs)));
+
+  sheet.classList.remove("closing");
+  sheet.showModal();
+  sheet.animate([{ transform: "translateY(100%)" }, { transform: "none" }], SPRING);
+}
+
+function closeSheet(fromPx = 0) {
+  if (sheet.classList.contains("closing")) return;
+  sheet.classList.add("closing");
+  sheet.animate([{ transform: `translateY(${fromPx}px)` }, { transform: "translateY(100%)" }],
+    { duration: 220, easing: "ease-in", fill: "forwards" }).onfinish = e => {
+      sheet.close();
+      sheet.style.transform = "";
+      e.target.cancel();
+    };
+}
+
+pager.addEventListener("click", e => {
+  const day = e.target.closest(".day");
+  if (day && !swiped) openSheet(day.dataset.day);
+});
+sheet.addEventListener("click", e => { if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) closeSheet(); });
+sheet.addEventListener("cancel", e => { e.preventDefault(); closeSheet(); });
+
+// drag the top of the sheet down to dismiss it
+let pull = null;
+$("grab").addEventListener("pointerdown", e => {
+  pull = { y: e.clientY, dy: 0, time: e.timeStamp };
+  $("grab").setPointerCapture(e.pointerId);
+});
+$("grab").addEventListener("pointermove", e => {
+  if (!pull) return;
+  pull.dy = Math.max(0, e.clientY - pull.y);
+  sheet.style.transform = `translateY(${pull.dy}px)`;
+});
+function endPull(e) {
+  if (!pull) return;
+  const { dy, time } = pull;
+  pull = null;
+  const speed = dy / Math.max(1, e.timeStamp - time);
+  if (dy > sheet.offsetHeight / 3 || (dy > 30 && speed > 0.5)) return closeSheet(dy);
+  sheet.style.transform = "";
+  if (dy) sheet.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], SPRING);
+}
+$("grab").addEventListener("pointerup", endPull);
+$("grab").addEventListener("pointercancel", endPull);
+
+document.addEventListener("touchstart", () => {}, { passive: true });   // lets iOS show :active states
+
+// ---------- sync ----------
+
 async function sync() {
-  const status = document.getElementById("status");
   try {
     const res = await fetch(API, { cache: "no-store" });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
-    history = data;
-    localStorage.setItem("lc-history", JSON.stringify(history));
-    status.textContent = `Synced ${new Date().toLocaleTimeString()}`;
-    draw();
+    ({ submissions, questions } = normalize(data));
+    localStorage.setItem("lc-store", JSON.stringify(data));
+    const time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    $("status").textContent = `Synced ${time}`;
+    if (!drag && !slide) draw();                             // else the slide redraws when it ends
   } catch (err) {
-    status.textContent = `Showing saved data. Sync failed: ${err.message}`;
+    $("status").textContent = navigator.onLine
+      ? `Showing saved data. Sync failed: ${err.message}`
+      : "Offline. Showing saved data.";
   }
 }
 
-// swipe left = next month, swipe right = previous month
-let startX, startY;
-document.addEventListener("touchstart", e => {
-  startX = e.touches[0].clientX;
-  startY = e.touches[0].clientY;
-});
-document.addEventListener("touchend", e => {
-  const dx = e.changedTouches[0].clientX - startX;
-  const dy = e.changedTouches[0].clientY - startY;
-  if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return;   // tap or scroll
-  offset += dx < 0 ? 1 : -1;
-  draw();
-});
-
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") { draw(); sync(); }
+  if (document.visibilityState !== "visible") return;
+  finishSlide();
+  draw();
+  sync();
 });
 
+document.body.classList.add("intro");
+setTimeout(() => document.body.classList.remove("intro"), 1500);
 draw();
 sync();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
 </html>
