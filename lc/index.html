@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LC Calendar">
+<title>LC Calendar</title>
+<style>
+  body { font-family: system-ui; margin: 16px; min-height: 90vh; touch-action: pan-y; }
+  h2 { text-align: center; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
+  .grid div { line-height: 44px; }
+  #status { font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<h2 id="title"></h2>
+<div class="grid"><div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div></div>
+<div class="grid" id="days"></div>
+<p id="status">Loading...</p>
+
+<script>
+const API = "https://leetcode-history.vd99099.workers.dev/";   // change this
+const NEEDED = 2;                                // unique questions per successful day
+
+let history = JSON.parse(localStorage.getItem("lc-history") || "[]");
+let offset = 0;                                  // 0 = this month, -1 = previous
+
+// "timestamp slug" list  ->  Map of local date -> Set of question slugs
+function groupByDay(list) {
+  const days = new Map();
+  for (const entry of list) {
+    const [timestamp, slug] = entry.split(" ");
+    const key = new Date(timestamp * 1000).toDateString();   // phone's time zone
+    if (!days.has(key)) days.set(key, new Set());
+    days.get(key).add(slug);
+  }
+  return days;
+}
+
+function draw() {
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  const year = first.getFullYear();
+  const month = first.getMonth();
+  const length = new Date(year, month + 1, 0).getDate();     // days in this month
+  const done = groupByDay(history);
+
+  document.getElementById("title").textContent =
+    first.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
+  const cells = Array(first.getDay()).fill("");              // blanks before the 1st
+  for (let d = 1; d <= length; d++) {
+    const solved = done.get(new Date(year, month, d).toDateString());
+    cells.push(solved && solved.size >= NEEDED ? "✅" : d);
+  }
+  document.getElementById("days").innerHTML = cells.map(c => `<div>${c}</div>`).join("");
+}
+
+async function sync() {
+  const status = document.getElementById("status");
+  try {
+    const res = await fetch(API, { cache: "no-store" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    history = data;
+    localStorage.setItem("lc-history", JSON.stringify(history));
+    status.textContent = `Synced ${new Date().toLocaleTimeString()}`;
+    draw();
+  } catch (err) {
+    status.textContent = `Showing saved data. Sync failed: ${err.message}`;
+  }
+}
+
+// swipe left = next month, swipe right = previous month
+let startX, startY;
+document.addEventListener("touchstart", e => {
+  startX = e.touches[0].clientX;
+  startY = e.touches[0].clientY;
+});
+document.addEventListener("touchend", e => {
+  const dx = e.changedTouches[0].clientX - startX;
+  const dy = e.changedTouches[0].clientY - startY;
+  if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return;   // tap or scroll
+  offset += dx < 0 ? 1 : -1;
+  draw();
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") { draw(); sync(); }
+});
+
+draw();
+sync();
+</script>
+</body>
+</html>
