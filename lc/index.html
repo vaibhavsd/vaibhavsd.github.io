@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>LC Calendar</title>
+<title>LeetCode Study</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="LC Calendar">
+<meta name="apple-mobile-web-app-title" content="LeetCode Study">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <style>
@@ -17,13 +17,13 @@
     color-scheme: light dark;
     --bg: #f2f2f7; --card: #fff; --text: #000; --muted: #6c6c70; --line: #3c3c4326;
     --fill: #7878801f; --track: #e5e5ea; --part: #ff9500; --full: #34c759;
-    --badge: #248a3d; --on-badge: #fff; --week: #34c7591f; --easy: #248a3d; --medium: #b25000; --hard: #d70015;
+    --badge: #248a3d; --on-badge: #fff; --week: #34c7591f; --red: #ff3b30; --segment: #fff; --easy: #248a3d; --medium: #b25000; --hard: #d70015;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #000; --card: #1c1c1e; --text: #fff; --muted: #98989f; --line: #54545899;
       --fill: #7878803d; --track: #38383a; --part: #ff9f0a; --full: #30d158;
-      --badge: #30d158; --on-badge: #00210a; --week: #30d15826; --easy: #30d158; --medium: #ff9f0a; --hard: #ff6961;
+      --badge: #30d158; --on-badge: #00210a; --week: #30d15826; --red: #ff453a; --segment: #636366; --easy: #30d158; --medium: #ff9f0a; --hard: #ff6961;
     }
   }
   * { box-sizing: border-box; margin: 0; }
@@ -40,10 +40,43 @@
     padding: calc(env(safe-area-inset-top) + 16px) 0 calc(env(safe-area-inset-bottom) + 8px);
   }
 
+  [hidden] { display: none !important; }
+  .view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+  nav { flex: none; display: flex; justify-content: center; gap: 4px; margin: 8px auto 0; padding: 4px;
+        border-radius: 32px; background: var(--card); box-shadow: 0 2px 16px #0000001a; }
+  nav button { width: 104px; padding: 6px 0 5px; border-radius: 28px; font-size: 11px; font-weight: 600; color: var(--muted); }
+  nav svg { display: block; width: 24px; height: 24px; margin: 0 auto 1px; fill: none; stroke: currentColor;
+            stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  nav [aria-current] { color: var(--badge); background: var(--fill); }
+
+  .segments { flex: none; display: flex; margin: 0 16px 14px; padding: 2px; border-radius: 18px; background: var(--fill); }
+  .segments button { flex: 1; height: 32px; border-radius: 16px; font-size: 14px; font-weight: 500; }
+  .segments [aria-pressed="true"] { background: var(--segment); font-weight: 600; box-shadow: 0 1px 4px #0000001f; }
+
+  #topic-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 8px; scrollbar-width: none; }
+  #topic-list h2 { margin: 20px 16px 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .topic { display: block; width: calc(100% - 16px); margin-left: 16px; padding: 12px 16px 12px 0; text-align: left; }
+  .topic + .topic { border-top: .5px solid var(--line); }
+  .topic:active { opacity: .4; }
+  .topic div { display: flex; justify-content: space-between; gap: 12px; }
+  .topic .top { font-size: 16px; font-weight: 500; }
+  .topic .top span:last-child { flex: none; font-variant-numeric: tabular-nums; }
+  .topic .sub { font-size: 13px; color: var(--muted); }
+  .topic .meter { display: flex; gap: 0; justify-content: flex-start; height: 6px; margin: 8px 0 7px;
+                  border-radius: 3px; background: var(--track); overflow: hidden; }
+  .meter i { background: var(--full); }
+  .meter i.bad { background: var(--part); }
+  .empty { padding: 28px 20px; text-align: center; color: var(--muted); font-size: 15px; }
+
   header { display: flex; align-items: center; gap: 8px; padding: 0 16px 14px 20px; }
   h1 { flex: 1; font-size: clamp(21px, 7.4vw, 32px); font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
-  h1 span { color: var(--muted); font-weight: 400; }
-  .bar { display: flex; flex: none; height: 38px; border-radius: 19px; background: var(--fill); }
+  header { padding-bottom: 6px; }
+  .view > header + .segments { margin-top: 8px; }
+  .month-bar { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 16px 12px 20px; }
+  .month-bar h2 { font-size: 20px; font-weight: 600; }
+  .month-bar span { color: var(--muted); font-weight: 400; }
+  .bar { display: flex; flex: none; height: 36px; border-radius: 18px; background: var(--fill); }
   .bar button { width: 42px; display: grid; place-items: center; transition: opacity .15s; }
   .bar svg { width: 11px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .bar button:active { opacity: .35; }
@@ -90,6 +123,24 @@
   .stats div + div { border-left: .5px solid var(--line); }
   .stats b { display: block; font: 700 30px/1.15 ui-rounded, -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   .stats span { color: var(--muted); font-size: 12px; line-height: 1.3; display: block; }
+  .stats, .week-card, .levels, .facts { margin-top: 14px; }
+
+  .week-card, .levels { padding: 14px 16px; }
+  .line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 16px; font-weight: 600; }
+  .line span { font-weight: 400; color: var(--muted); font-size: 14px; }
+  .gauge { display: flex; gap: 2px; height: 8px; margin: 10px 0; border-radius: 4px; background: var(--track); overflow: hidden; }
+  .gauge i { background: var(--part); }
+  .gauge i.met, .gauge .g-easy { background: var(--full); }
+  .gauge .g-medium { background: var(--part); }
+  .gauge .g-hard { background: var(--red); }
+  .note { font-size: 14px; color: var(--muted); }
+  .levels .note { display: flex; justify-content: space-between; }
+  .levels .note b { font-weight: 600; }
+
+  .facts div { display: flex; justify-content: space-between; gap: 16px; margin-left: 16px; padding: 13px 16px 13px 0; font-size: 16px; }
+  .facts div + div { border-top: .5px solid var(--line); }
+  .facts span:last-child { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .month > :last-child { margin-bottom: 8px; }
   #status { padding: 8px 20px 0; color: var(--muted); font-size: 12px; text-align: center; }
 
   /* bottom sheet with one day's questions */
@@ -123,15 +174,34 @@
 </head>
 <body>
 <main>
-  <header>
-    <h1 id="title" aria-live="polite"></h1>
+  <section class="view" id="calendar">
+  <header><h1>LeetCode Study</h1></header>
+  <div class="month-bar">
+    <h2 id="title" aria-live="polite"></h2>
     <div class="bar">
       <button id="prev" aria-label="Previous month"><svg viewBox="0 0 11 18"><path d="M9 2L2 9l7 7"/></svg></button>
       <button id="next" aria-label="Next month"><svg viewBox="0 0 11 18"><path d="M2 2l7 7-7 7"/></svg></button>
     </div>
-  </header>
+  </div>
   <div id="pager"><div id="track"></div></div>
   <p id="status">Syncing…</p>
+  </section>
+
+  <section class="view" id="topics" hidden>
+    <header><h1>Topics</h1></header>
+    <div id="sort" class="segments" role="group" aria-label="Sort topics">
+      <button data-sort="practiced" aria-pressed="true">Most practiced</button>
+      <button data-sort="failed" aria-pressed="false">Most failed</button>
+    </div>
+    <div id="topic-list"></div>
+  </section>
+
+  <nav>
+    <button data-view="calendar" aria-current="page">
+      <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="4"/><path d="M3.5 10h17M8 2.8v4M16 2.8v4"/></svg>Calendar</button>
+    <button data-view="topics">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h11M4 18h6"/></svg>Topics</button>
+  </nav>
 </main>
 <dialog id="sheet" aria-labelledby="sheet-title">
   <div id="grab"><h2 id="sheet-title" tabindex="-1" autofocus></h2><p id="sheet-note"></p></div>
@@ -207,6 +277,84 @@ function dayHTML(date, count, inMonth, today) {
     <svg viewBox="0 0 40 40" aria-hidden="true">${ring}${middle}</svg></button>`;
 }
 
+// ---------- stats under the calendar ----------
+
+const midnight = (y, m, d) => new Date(y, m, d).getTime() / 1000;            // in seconds, like submissions
+const between = (from, to) => submissions.filter(s => s.time >= from && s.time < to);
+const uniqueCount = list => new Set(list.map(s => s.slug)).size;
+const safe = text => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+
+// progress of the current Sunday-Saturday week
+function weekCard(today) {
+  const y = today.getFullYear(), m = today.getMonth(), sunday = today.getDate() - today.getDay();
+  const now = uniqueCount(between(midnight(y, m, sunday), midnight(y, m, sunday + 7)));
+  const last = uniqueCount(between(midnight(y, m, sunday - 7), midnight(y, m, sunday)));
+  const met = now >= WEEK_GOAL, daysLeft = 7 - today.getDay();
+  const note = met ? "Successful week"
+    : `${WEEK_GOAL - now} more to go, ${daysLeft === 1 ? "last day" : `${daysLeft} days left`}`;
+  return `<div class="card week-card">
+    <div class="line">This week<span>${count(now, "question")}, goal ${WEEK_GOAL}</span></div>
+    <div class="gauge"><i class="${met ? "met" : ""}" style="width:${Math.min(100, now / WEEK_GOAL * 100)}%"></i></div>
+    <div class="line note"><span>${note}</span><span>Last week: ${last}</span></div></div>`;
+}
+
+// how the month's questions split into Easy, Medium and Hard
+function levelsCard(slugs) {
+  const total = { Easy: 0, Medium: 0, Hard: 0 };
+  for (const slug of slugs) if (questions[slug]) total[questions[slug].difficulty]++;
+  const sum = total.Easy + total.Medium + total.Hard;
+  if (sum === 0) return "";
+  const levels = Object.entries(total);
+  return `<div class="card levels"><div class="line">Difficulty</div>
+    <div class="gauge">${levels.filter(([, n]) => n).map(([name, n]) =>
+      `<i class="g-${name.toLowerCase()}" style="flex:${n}"></i>`).join("")}</div>
+    <div class="note">${levels.map(([name, n]) =>
+      `<span><b class="${name.toLowerCase()}">${name}</b> ${n}</span>`).join("")}</div></div>`;
+}
+
+function factsCard(first, today, days) {
+  const y = first.getFullYear(), m = first.getMonth();
+  const list = between(midnight(y, m, 1), midnight(y, m + 1, 1));
+  if (list.length === 0) return "";
+  const facts = [];
+
+  const known = list.filter(s => s.status);                  // older entries may have no result
+  if (known.length) {
+    const passed = known.filter(s => s.status === "Accepted");
+    facts.push(["Solved", `${uniqueCount(passed)} of ${uniqueCount(known)}`]);
+    facts.push(["Tries that passed", `${passed.length} of ${known.length} (${Math.round(passed.length / known.length * 100)}%)`]);
+  }
+
+  // days with at least one question, and the longest run of them
+  let active = 0, run = 0, longest = 0;
+  for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) {
+    run = days.has(new Date(y, m, d).toDateString()) ? run + 1 : 0;
+    if (run) active++;
+    longest = Math.max(longest, run);
+  }
+  facts.push(["Active days", active], ["Longest streak", `${longest} ${longest === 1 ? "day" : "days"}`]);
+
+  const topics = new Map();
+  for (const slug of new Set(list.map(s => s.slug))) {
+    for (const t of questions[slug]?.topics || []) topics.set(t, (topics.get(t) || 0) + 1);
+  }
+  const [top] = [...topics].sort((a, b) => b[1] - a[1]);
+  if (top) facts.push(["Top topic", `${safe(top[0])} (${top[1]})`]);
+
+  // this month is unfinished, so compare it with the same days of last month
+  const current = y === today.getFullYear() && m === today.getMonth();
+  const lastMonthEnd = midnight(y, m, 1);
+  const cutoff = current ? Math.min(midnight(y, m - 1, today.getDate() + 1), lastMonthEnd) : lastMonthEnd;
+  const before = between(midnight(y, m - 1, 1), cutoff);
+  if (before.length) {
+    const change = uniqueCount(list) - uniqueCount(before);
+    const name = new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long" });
+    const text = change === 0 ? "Same" : `${Math.abs(change)} ${change > 0 ? "more" : "fewer"}`;
+    facts.push([current && cutoff < lastMonthEnd ? `Compared with ${name} 1–${today.getDate()}` : `Compared with ${name}`, text]);
+  }
+  return `<div class="card facts">${facts.map(([k, v]) => `<div><span>${k}</span><span>${v}</span></div>`).join("")}</div>`;
+}
+
 function monthHTML(first, days) {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -246,7 +394,11 @@ function monthHTML(first, days) {
       <div class="total"><b>${monthSet.size}</b><span>unique ${plural(monthSet.size, "question")} attempted</span></div>
       <div><b>${fullDays}</b><span>full ${plural(fullDays, "day")}</span></div>
       <div><b>${goodWeeks}</b><span>successful ${plural(goodWeeks, "week")}</span></div>
-    </div></section>`;
+    </div>
+    ${year === now.getFullYear() && month === now.getMonth() ? weekCard(today) : ""}
+    ${levelsCard(monthSet)}
+    ${factsCard(first, today, days)}
+  </section>`;
 }
 
 function draw() {
@@ -326,7 +478,7 @@ pager.addEventListener("pointercancel", endDrag);
 $("prev").onclick = () => slideTo(-1);
 $("next").onclick = () => slideTo(1);
 document.addEventListener("keydown", e => {
-  if (sheet.open) return;
+  if (sheet.open || $("calendar").hidden) return;
   if (e.key === "ArrowLeft") slideTo(-1);
   if (e.key === "ArrowRight") slideTo(1);
 });
@@ -352,10 +504,10 @@ function element(tag, className, text = "") {
   return el;
 }
 
-// one question's submissions on one day -> one row
-function questionRow(slug, subs) {
+// one question's submissions -> one row. when: how to write the time of the last one
+function questionRow(slug, subs, when) {
   const info = questions[slug];
-  const solved = subs.some(s => s.status === "Accepted");
+  const solved = isSolved(subs);
   const known = subs.every(s => s.status);                   // older entries have no status
   const failed = subs.filter(s => s.status && s.status !== "Accepted").length;
   const langs = [...new Set(subs.map(s => s.lang).filter(Boolean).map(l => LANGS[l] || l))];
@@ -378,24 +530,44 @@ function questionRow(slug, subs) {
   name.append(detail);
   if (info?.topics.length) name.append(element("small", "", info.topics.join(", ")));
 
-  const time = element("time", "", new Date(last * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+  const time = element("time", "", when(new Date(last * 1000)));
   row.append(mark, name, time);
   return row;
 }
 
-function openSheet(key) {
-  const bySlug = new Map();                                  // slug -> that day's submissions, newest first
-  const today = submissions.filter(s => dayKey(s.time) === key).sort((a, b) => b.time - a.time);
-  for (const s of today) bySlug.set(s.slug, [...(bySlug.get(s.slug) || []), s]);
+// list of submissions -> Map of slug -> its submissions, latest question first
+function groupByQuestion(list) {
+  const bySlug = new Map();
+  for (const sub of [...list].sort((a, b) => b.time - a.time)) {
+    if (!bySlug.has(sub.slug)) bySlug.set(sub.slug, []);
+    bySlug.get(sub.slug).push(sub);
+  }
+  return bySlug;
+}
 
-  const solved = [...bySlug.values()].filter(subs => subs.some(s => s.status === "Accepted")).length;
-  const allKnown = today.every(s => s.status);
+const isSolved = subs => subs.some(s => s.status === "Accepted");
 
-  $("sheet-title").textContent =
-    new Date(key).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-  $("sheet-note").textContent = today.length === 0 ? "No questions recorded"
+function openDay(key) {
+  const list = submissions.filter(s => dayKey(s.time) === key);
+  openSheet(new Date(key).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }),
+    list, date => date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+}
+
+function openTopic(topic) {
+  openSheet(topic, submissions.filter(s => questions[s.slug]?.topics.includes(topic)),
+    date => date.toLocaleDateString("en-US", { month: "short", day: "numeric" }));
+}
+
+function openSheet(title, list, when) {
+  const bySlug = groupByQuestion(list);
+  const solved = [...bySlug.values()].filter(isSolved).length;
+  const allKnown = list.every(s => s.status);
+
+  $("sheet-title").textContent = title;
+  $("sheet-note").textContent = list.length === 0 ? "No questions recorded"
     : `${count(bySlug.size, "question")} attempted` + (allKnown ? `, ${solved} solved` : "");
-  $("list").replaceChildren(...[...bySlug].map(([slug, subs]) => questionRow(slug, subs)));
+  $("list").replaceChildren(...[...bySlug].map(([slug, subs]) => questionRow(slug, subs, when)));
+  $("list").scrollTop = 0;
 
   sheet.classList.remove("closing");
   sheet.showModal();
@@ -415,7 +587,7 @@ function closeSheet(fromPx = 0) {
 
 pager.addEventListener("click", e => {
   const day = e.target.closest(".day");
-  if (day && !swiped) openSheet(day.dataset.day);
+  if (day && !swiped) openDay(day.dataset.day);
 });
 sheet.addEventListener("click", e => { if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) closeSheet(); });
 sheet.addEventListener("cancel", e => { e.preventDefault(); closeSheet(); });
@@ -445,6 +617,105 @@ $("grab").addEventListener("pointercancel", endPull);
 
 document.addEventListener("touchstart", () => {}, { passive: true });   // lets iOS show :active states
 
+// ---------- topics ----------
+
+const MIN_TRIES = 5;     // below this, a fail rate is mostly luck
+let sortBy = "practiced";
+
+// -> [{ name, attempted, solved, tries, failed, rate }], a question counts in each of its topics
+function topicStats() {
+  const topics = new Map();
+  for (const [slug, subs] of groupByQuestion(submissions)) {
+    const known = subs.filter(s => s.status);                // older entries have no result
+    for (const name of questions[slug]?.topics || []) {
+      if (!topics.has(name)) topics.set(name, { name, attempted: 0, solved: 0, tries: 0, failed: 0 });
+      const t = topics.get(name);
+      t.attempted++;
+      if (isSolved(subs)) t.solved++;
+      t.tries += known.length;
+      t.failed += known.filter(s => s.status !== "Accepted").length;
+    }
+  }
+  return [...topics.values()].map(t => ({ ...t, rate: t.tries ? t.failed / t.tries : 0 }));
+}
+
+function topicRow(t, most) {
+  const byFails = sortBy === "failed";
+  const row = element("button", "topic");
+  row.dataset.topic = t.name;
+
+  const top = element("div", "top"), meter = element("div", "meter"), sub = element("div", "sub");
+  const part = (className, share) => {
+    const bar = element("i", className);
+    bar.style.width = `${share * 100}%`;
+    return bar;
+  };
+  const failed = `${t.failed} of ${t.tries} ${t.tries === 1 ? "try" : "tries"} failed`;
+
+  if (byFails) {
+    top.append(element("span", "", t.name), element("span", "", `${Math.round(t.rate * 100)}%`));
+    meter.append(part("bad", t.rate));
+    sub.append(element("span", "", failed), element("span", "", count(t.attempted, "question")));
+  } else {
+    top.append(element("span", "", t.name), element("span", "", count(t.attempted, "question")));
+    meter.append(part("", t.solved / most), part("bad", (t.attempted - t.solved) / most));
+    sub.append(element("span", "", `${t.solved} solved`), element("span", "", failed));
+  }
+  row.append(top, meter, sub);
+  return row;
+}
+
+function drawTopics() {
+  const stats = topicStats();
+  const most = Math.max(...stats.map(t => t.attempted));
+  const card = list => {
+    const box = element("div", "card");
+    box.append(...list.map(t => topicRow(t, most)));
+    return box;
+  };
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  const byPractice = (a, b) => b.attempted - a.attempted || b.tries - a.tries || byName(a, b);
+  const byRate = (a, b) => b.rate - a.rate || b.tries - a.tries || byName(a, b);
+
+  const parts = [];
+  if (stats.length === 0) {
+    parts.push(element("div", "card empty", "Topics appear here after your first synced question."));
+  } else if (sortBy === "practiced") {
+    parts.push(card(stats.sort(byPractice)));
+  } else {
+    const enough = stats.filter(t => t.tries >= MIN_TRIES).sort(byRate);
+    const few = stats.filter(t => t.tries < MIN_TRIES).sort(byRate);
+    if (enough.length) parts.push(card(enough));
+    if (few.length) parts.push(element("h2", "", `Fewer than ${MIN_TRIES} tries, too early to judge`), card(few));
+  }
+  $("topic-list").replaceChildren(...parts);
+}
+
+$("sort").addEventListener("click", e => {
+  const button = e.target.closest("button");
+  if (!button) return;
+  sortBy = button.dataset.sort;
+  for (const b of $("sort").children) b.setAttribute("aria-pressed", b === button);
+  drawTopics();
+  $("topic-list").scrollTop = 0;
+});
+
+$("topic-list").addEventListener("click", e => {
+  const row = e.target.closest(".topic");
+  if (row) openTopic(row.dataset.topic);
+});
+
+document.querySelector("nav").addEventListener("click", e => {
+  const tab = e.target.closest("button");
+  if (!tab) return;
+  finishSlide();
+  for (const b of tab.parentElement.children) {
+    b.toggleAttribute("aria-current", b === tab);
+    $(b.dataset.view).hidden = b !== tab;
+  }
+  if (tab.dataset.view === "topics") drawTopics();
+});
+
 // ---------- sync ----------
 
 async function sync() {
@@ -456,7 +727,12 @@ async function sync() {
     localStorage.setItem("lc-store", JSON.stringify(data));
     const time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     $("status").textContent = `Synced ${time}`;
-    if (!drag && !slide) draw();                             // else the slide redraws when it ends
+    if (!$("topics").hidden) drawTopics();
+    if (!drag && !slide) {
+      const scrolled = track.children[1].scrollTop;          // redraw without losing your place
+      draw();
+      track.children[1].scrollTop = scrolled;
+    }                             // else the slide redraws when it ends
   } catch (err) {
     $("status").textContent = navigator.onLine
       ? `Showing saved data. Sync failed: ${err.message}`
